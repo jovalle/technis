@@ -1,0 +1,4 @@
+[submodule "private"]
+	path = private
+	url = ../technis-private.git
+	branch = master

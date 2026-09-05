@@ -1,0 +1,88 @@
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit, pre-merge-commit, pre-push, manual]
+ci:
+  autofix_commit_msg: "chore(pre-commit): auto fixes from pre-commit hooks\n\n[skip ci]\n"
+  autofix_prs: true
+  autoupdate_commit_msg: "chore(pre-commit): autoupdate hook versions"
+  autoupdate_schedule: weekly
+repos:
+  - hooks:
+      # Preserve patch context and the bytes recorded in console/vendor/SHA256SUMS.
+      - args:
+          - --markdown-linebreak-ext=md,mdx
+        exclude: &preserve '(\.patch$|^console/vendor/|^(archive|docs|notes|web)/)'
+        id: trailing-whitespace
+      - exclude: *preserve
+        id: end-of-file-fixer
+      - id: check-json
+      - args:
+          # Syntax-only parsing supports multi-document YAML and Compose tags.
+          - --unsafe
+        id: check-yaml
+      - args:
+          - --maxkb=1024
+        id: check-added-large-files
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - exclude: ^LICENSE$
+        id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - exclude: *preserve
+        id: mixed-line-ending
+      - id: detect-private-key
+    repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+  - hooks:
+      - id: gitleaks
+    repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+  - hooks:
+      - args:
+          - --severity=warning
+          - --shell=bash
+        exclude: &shell_exclude '^(archive|docs|notes|web|console/vendor)/|\.zsh$'
+        id: shellcheck
+    repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.12.0.1
+  - hooks:
+      - args:
+          - -i
+          - "2"
+          - -ci
+          - -w
+        exclude: *shell_exclude
+        id: shfmt
+    repo: https://github.com/scop/pre-commit-shfmt
+    rev: v3.15.0-1
+  - hooks:
+      - args:
+          - --config-file=.yamllint.yaml
+        id: yamllint
+    repo: https://github.com/adrienverge/yamllint
+    rev: v1.38.0
+  - hooks:
+      - args:
+          - --config=.markdownlint.yaml
+        exclude: ^((archive|docs|notes|web|console/vendor)/|CHANGELOG)
+        id: markdownlint
+    repo: https://github.com/igorshubovych/markdownlint-cli
+    rev: v0.50.1
+  - repo: local
+    hooks:
+      - id: prettier
+        name: prettier
+        language: node
+        entry: prettier --write --ignore-unknown
+        additional_dependencies: [prettier@3.10.3]
+        types_or:
+          - json
+          - markdown
+          - yaml
+  - hooks:
+      - args:
+          - --strict
+        id: conventional-pre-commit
+        stages:
+          - commit-msg
+    repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0

@@ -1,0 +1,35 @@
+# Local state and dependencies
+.audit
+.cache
+.direnv
+.planning
+.private
+.state
+.superpowers
+.terraform
+.venv
+.wrangler
+venv
+__pycache__
+.npm
+node_modules
+
+# Generated, encrypted, and vendored files
+dist
+build
+coverage
+htmlcov
+/target
+/tmp
+package-lock.json
+*.sops.*
+*.patch
+/console/vendor
+/kubernetes/bootstrap/talos/*.generated.yaml
+/kubernetes/bootstrap/talos/clusterconfig
+
+# Archive, private notes and independently formatted projects
+/archive
+/docs
+/notes
+/web

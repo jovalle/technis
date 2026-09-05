@@ -1,6 +1,87 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended"
-  ]
+  "extends": ["config:recommended"],
+  "enabled": true,
+  "platformAutomerge": false,
+  "ignorePaths": ["archive/**", "**/node_modules/**", "**/vendor/**"],
+  "pre-commit": {
+    "enabled": true
+  },
+  "flux": {
+    "managerFilePatterns": ["/^kubernetes/.*\\.ya?ml$/"]
+  },
+  "kubernetes": {
+    "managerFilePatterns": ["/^kubernetes/.*\\.ya?ml$/"]
+  },
+  "lockFileMaintenance": {
+    "enabled": true
+  },
+  "packageRules": [
+    {
+      "description": "Require review for cluster changes",
+      "matchFileNames": ["kubernetes/**"],
+      "automerge": false
+    },
+    {
+      "description": "Keep legacy fragments, local images and unversioned digests out of unattended releases",
+      "matchManagers": ["docker-compose"],
+      "enabled": false,
+      "automerge": false
+    },
+    {
+      "matchManagers": ["docker-compose"],
+      "matchFileNames": ["docker/apps/ntfy.yaml"],
+      "matchPackageNames": ["binwiederhier/ntfy"],
+      "enabled": true,
+      "pinDigests": true,
+      "automerge": false,
+      "separateMinorPatch": true,
+      "groupName": null
+    },
+    {
+      "matchManagers": ["docker-compose"],
+      "matchFileNames": ["docker/apps/flaresolverr.yaml"],
+      "matchPackageNames": ["ghcr.io/flaresolverr/flaresolverr"],
+      "enabled": true,
+      "pinDigests": true,
+      "automerge": false,
+      "separateMinorPatch": true,
+      "groupName": null
+    },
+    {
+      "matchManagers": ["docker-compose"],
+      "matchFileNames": ["docker/stacks/nexus/apps/beszel-agent.yaml"],
+      "matchPackageNames": ["henrygd/beszel-agent"],
+      "enabled": true,
+      "pinDigests": true,
+      "automerge": false,
+      "separateMinorPatch": true,
+      "groupName": null
+    },
+    {
+      "description": "Merge only tested patch updates on the approved Compose channels",
+      "matchManagers": ["docker-compose"],
+      "matchFileNames": [
+        "docker/apps/ntfy.yaml",
+        "docker/apps/flaresolverr.yaml",
+        "docker/stacks/nexus/apps/beszel-agent.yaml"
+      ],
+      "matchPackageNames": [
+        "binwiederhier/ntfy",
+        "ghcr.io/flaresolverr/flaresolverr",
+        "henrygd/beszel-agent"
+      ],
+      "matchUpdateTypes": ["patch"],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": false,
+      "ignoreTests": false,
+      "groupName": null
+    }
+  ],
+  "docker-compose": {
+    "managerFilePatterns": [
+      "/^docker/(?:apps|stacks/(?:nexus|mothership)/apps)/[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.yaml$/"
+    ]
+  }
 }

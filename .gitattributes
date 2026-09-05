@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.yaml.j2 linguist-language=YAML
+*.patch whitespace=-blank-at-eol,-blank-at-eof,-space-before-tab
+console/vendor/** -text

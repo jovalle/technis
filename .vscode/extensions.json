@@ -1,0 +1,18 @@
+{
+  "recommendations": [
+    "bradymholt.vscode-jinja",
+    "davidanson.vscode-markdownlint",
+    "editorconfig.editorconfig",
+    "esbenp.prettier-vscode",
+    "golang.go",
+    "hashicorp.terraform",
+    "ms-azuretools.vscode-containers",
+    "ms-kubernetes-tools.vscode-kubernetes-tools",
+    "ms-python.python",
+    "nefrob.vscode-just-syntax",
+    "redhat.ansible",
+    "redhat.vscode-yaml",
+    "tamasfe.even-better-toml",
+    "timonwong.shellcheck"
+  ]
+}

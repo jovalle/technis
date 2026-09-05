@@ -1,0 +1,8 @@
+[tools]
+python = "3.14.3"
+"aqua:google/yamlfmt" = "0.16.0"
+"aqua:mikefarah/yq" = "4.45.1"
+opentofu = "1.13.1"
+sops = "3.13.3"
+uv = "0.13.0"
+go = "1.25.9"

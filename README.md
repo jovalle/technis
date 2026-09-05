@@ -1,42 +1,20 @@
+<div align="center">
+
+<img src="assets/impossible-t.svg" alt="Technis Logo" width="400" height="400">
+
 # Technis
 
-![Technis](docs/src/assets/technis.webp)
+[![TrueNAS](https://img.shields.io/endpoint?url=https%3A%2F%2Fstat.techn.is%2Ffleet_truenas&logo=truenas&logoColor=white&cacheSeconds=300)](https://www.truenas.com/)
+[![Docker](https://img.shields.io/endpoint?url=https%3A%2F%2Fstat.techn.is%2Ffleet_docker&logo=docker&logoColor=white&cacheSeconds=300)](https://www.docker.com/)
 
-## 🌅 Overview
+[![Hosts](https://img.shields.io/endpoint?url=https%3A%2F%2Fstat.techn.is%2Ffleet_hosts&cacheSeconds=300)](docker/stacks/)
+[![Stacks](https://img.shields.io/endpoint?url=https%3A%2F%2Fstat.techn.is%2Ffleet_stacks&cacheSeconds=300)](docker/stacks/README.md#fleet-badges)
+![Containers](https://img.shields.io/endpoint?url=https%3A%2F%2Fstat.techn.is%2Ffleet_containers&cacheSeconds=300)
+![Uptime](https://img.shields.io/endpoint?url=https%3A%2F%2Fstat.techn.is%2Ffleet_uptime&cacheSeconds=300)
+![Alerts](https://img.shields.io/endpoint?url=https%3A%2F%2Fstat.techn.is%2Ffleet_alerts&cacheSeconds=300)
 
-Test bed for all things virtualization, automation, and Kubernetes.
+![CPU](https://img.shields.io/endpoint?url=https%3A%2F%2Fstat.techn.is%2Ffleet_cpu&cacheSeconds=300)
+![Memory](https://img.shields.io/endpoint?url=https%3A%2F%2Fstat.techn.is%2Ffleet_memory&cacheSeconds=300)
+![Power](https://img.shields.io/endpoint?url=https%3A%2F%2Fstat.techn.is%2Fups_power&label=Power&cacheSeconds=300)
 
-## 💿 Virtualization
-
-### [ESXi/vSphere](docs/src/assets/friendship.png)
-
-### Current Environments
-
-| Cluster        | Technologies                    | Description                                                                        |
-| -------------- | ------------------------------- | ---------------------------------------------------------------------------------- |
-| Atlantis       | Terraform + libvirt + KVM       | Lab environment on Linux desktop                                                   |
-| Gotham/Krypton | Vagrant + Virtualbox            | Lab environment on Linux/macOS laptops                                             |
-| Hades          | Multi-arch baremetal            | Physical lab environment comprising of Intel/AMD mini PCs and Raspberry Pi devices |
-| Technis        | Terraform + Proxmox + baremetal | Main cluster and "production" environment                                          |
-
-## 🤖 Automation
-
-Taskfiles will call all required, and differing, tooling (e.g. `terraform`, `ansible-playbook`, `taloctl` and `helm`) to provision and configure targets.
-
-## ☸️ Kubernetes
-
-### Distros
-
-- [k3s](https://k3s.io)
-- [Talos Linux](https://www.talos.dev/)
-
-## 🤝 Kudos
-
-- [awesome-selfhosted](https://github.com/awesome-selfhosted/awesome-selfhosted)
-- [bjw-s/helm-charts](https://github.com/bjw-s/helm-charts)
-- [dmacvicar/terraform-provider-libvirt](https://github.com/dmacvicar/terraform-provider-libvirt)
-- [gandazgul/k8s-infrastructure](https://github.com/gandazgul/k8s-infrastructure)
-- [kelseyhightower/kubernetes-the-hard-way](https://github.com/kelseyhightower/kubernetes-the-hard-way)
-- [kinvolk-archives/kubernetes-the-hard-way-vagrant](https://github.com/kinvolk-archives/kubernetes-the-hard-way-vagrant)
-- [onedr0p/home-ops](https://github.com/onedr0p/home-ops)
-- [techno-tim/launchpad](https://github.com/techno-tim/launchpad)
+</div>
