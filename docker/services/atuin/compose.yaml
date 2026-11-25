@@ -37,7 +37,7 @@ services:
           grep -q '"healthy"' <&3
       timeout: 5s
     hostname: atuin
-    image: ghcr.io/atuinsh/atuin:18.23.0
+    image: ghcr.io/atuinsh/atuin:18.25.1
     init: true
     labels:
       - traefik.http.routers.atuin.rule=Host(`atuin.techn.is`)
