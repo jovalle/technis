@@ -40,4 +40,4 @@ deployment by restoring the previous image and pre-release state.
 
 Image and dataset recovery cover Swurapp itself. Review Sonarr monitoring
 changes and queued searches separately. Keep Swurapp pinned to the reviewed
-image digest and leave Renovate automerge disabled.
+image digest and apply each upgrade through a reviewed Compose change.
