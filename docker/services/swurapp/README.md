@@ -39,5 +39,5 @@ deployment by restoring the previous image and pre-release state.
    running pin and worker cycle before reconciling Git with a revert PR.
 
 Image and dataset recovery cover Swurapp itself. Review Sonarr monitoring
-changes and queued searches separately. Keep Renovate automerge disabled for
-Swurapp and leave it outside the Komodo release timer.
+changes and queued searches separately. Keep Swurapp pinned to the reviewed
+image digest and leave Renovate automerge disabled.

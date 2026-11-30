@@ -38,7 +38,6 @@ stacks() { echo nexus; }
 has() { return 0; }
 preflight() { return 0; }
 ensure_ctx() { return 0; }
-guard_releases() { :; }
 endpoint() { :; }
 compose() {
   printf '%s\n' "$*"
