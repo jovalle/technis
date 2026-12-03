@@ -67,8 +67,11 @@ def flux(kube, helm, branch):
     private = run(sys.executable, '-B', str(VAULT), 'get', 'kubernetes/echo/network', capture=True)
     settings = echo_network(json.loads(private))
     run(*kube, '-n', 'kube-system', 'rollout', 'status', 'daemonset/cilium', '--timeout=30s')
+    tolerations = [{'key': 'node-role.kubernetes.io/control-plane',
+                    'operator': 'Exists', 'effect': 'NoSchedule'}]
     run(*helm, 'upgrade', '--install', 'flux-operator', OPERATOR_CHART, '--version', OPERATOR_VERSION,
-        '--namespace', 'flux-system', '--create-namespace', '--wait', '--timeout', '4m')
+        '--namespace', 'flux-system', '--create-namespace', '--wait', '--timeout', '4m',
+        '--set-json', 'tolerations=' + json.dumps(tolerations, separators=(',', ':')))
     run(*kube, 'apply', '--server-side', '-f', '-', input=json.dumps(settings))
     run(*kube, 'wait', '--for=condition=Established', 'crd/fluxinstances.fluxcd.controlplane.io', '--timeout=90s')
     ref = json.dumps("refs/heads/" + branch)
