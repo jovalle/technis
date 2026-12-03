@@ -5,7 +5,7 @@ metadata:
   namespace: flux-system
 spec:
   dependsOn:
-    - name: gateway
+    - name: envoy-crds
     - name: cilium
   interval: 5m
   path: ./kubernetes/apps/kube-system/envoy/app
@@ -14,10 +14,6 @@ spec:
     kind: GitRepository
     name: flux-system
   healthChecks:
-    - apiVersion: helm.toolkit.fluxcd.io/v2
-      kind: HelmRelease
-      name: envoy-crds
-      namespace: kube-system
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease
       name: envoy

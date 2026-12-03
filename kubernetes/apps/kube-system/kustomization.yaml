@@ -4,4 +4,5 @@ resources:
   - gateway/ks.yaml
   - cilium/ks.yaml
   - bgp/ks.yaml
+  - envoy/crds.yaml
   - envoy/ks.yaml

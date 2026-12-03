@@ -1,37 +1,6 @@
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:
-  name: envoy-crds
-spec:
-  interval: 30m
-  url: oci://docker.io/envoyproxy/gateway-crds-helm
-  ref:
-    # Envoy Gateway v1.10.0
-    digest: sha256:475c39aad3a05e3974a29fb80cfefe882b743e45e2ec0f751790ff0cb83bfa5d
-  layerSelector:
-    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
-    operation: copy
----
-apiVersion: helm.toolkit.fluxcd.io/v2
-kind: HelmRelease
-metadata:
-  name: envoy-crds
-spec:
-  releaseName: envoy-crds
-  interval: 5m
-  chartRef:
-    kind: OCIRepository
-    name: envoy-crds
-  values:
-    crds:
-      gatewayAPI:
-        enabled: false
-      envoyGateway:
-        enabled: true
----
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: OCIRepository
-metadata:
   name: envoy
 spec:
   interval: 30m
@@ -50,8 +19,6 @@ metadata:
 spec:
   releaseName: envoy
   interval: 5m
-  dependsOn:
-    - name: envoy-crds
   chartRef:
     kind: OCIRepository
     name: envoy
