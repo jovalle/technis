@@ -38,20 +38,22 @@ spec:
           name: rook-csi-operator-image-set-configmap
         nodePlugin:
           priorityClassName: system-node-critical
+        controllerPlugin:
+          priorityClassName: system-cluster-critical
+    drivers:
+      rbd:
+        enabled: true
+        name: rook-ceph.rbd.csi.ceph.com
+        nodePlugin:
           tolerations:
             - key: node-role.kubernetes.io/control-plane
               operator: Exists
               effect: NoSchedule
         controllerPlugin:
-          priorityClassName: system-cluster-critical
           tolerations:
             - key: node-role.kubernetes.io/control-plane
               operator: Exists
               effect: NoSchedule
-    drivers:
-      rbd:
-        enabled: true
-        name: rook-ceph.rbd.csi.ceph.com
       cephfs:
         enabled: false
       nfs:
