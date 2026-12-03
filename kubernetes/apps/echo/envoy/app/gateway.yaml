@@ -1,0 +1,102 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: envoy
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: echo-envoy
+  namespace: echo
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyDeployment:
+        pod:
+          tolerations:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+      envoyService:
+        name: echo-envoy
+        type: LoadBalancer
+        allocateLoadBalancerNodePorts: false
+        externalTrafficPolicy: Cluster
+        loadBalancerClass: io.cilium/bgp-control-plane
+        loadBalancerSourceRanges:
+          - "${LAN_CIDR}"
+        annotations:
+          lbipam.cilium.io/ips: "${BGP_VIP}"
+        labels:
+          lan-gateway: echo
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: echo-envoy
+  namespace: echo
+spec:
+  gatewayClassName: envoy
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: echo-envoy
+  listeners:
+    - name: http
+      hostname: "${ECHO_HOST}"
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: https
+      hostname: "${ECHO_HOST}"
+      port: 443
+      protocol: HTTPS
+      allowedRoutes:
+        namespaces:
+          from: Same
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: echo-envoy-tls
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: echo-envoy
+  namespace: echo
+  annotations:
+    external-dns.kubernetes.io/instance: technis-lab
+spec:
+  hostnames:
+    - "${ECHO_HOST}"
+  parentRefs:
+    - name: echo-envoy
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: echo
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: echo-redirect
+  namespace: echo
+spec:
+  hostnames:
+    - "${ECHO_HOST}"
+  parentRefs:
+    - name: echo-envoy
+      sectionName: http
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301

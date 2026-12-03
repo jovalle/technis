@@ -1,0 +1,46 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: echo-envoy
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: bgp
+    - name: echo
+    - name: echo-certificate
+    - name: envoy
+  interval: 1m
+  path: ./kubernetes/apps/echo/envoy/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: lan-gateway
+  healthChecks:
+    - apiVersion: gateway.networking.k8s.io/v1
+      kind: Gateway
+      name: echo-envoy
+      namespace: echo
+    - apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      name: echo-envoy
+      namespace: echo
+  healthCheckExprs:
+    - apiVersion: gateway.networking.k8s.io/v1
+      kind: Gateway
+      current: >-
+        has(status.conditions) &&
+        status.conditions.exists(c, c.type == 'Programmed' &&
+        c.status == 'True' && c.observedGeneration == metadata.generation)
+    - apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      current: >-
+        has(status.parents) && status.parents.exists(p,
+        p.controllerName == 'gateway.envoyproxy.io/gatewayclass-controller' &&
+        p.conditions.exists(c, c.type == 'Accepted' && c.status == 'True' &&
+        c.observedGeneration == metadata.generation) &&
+        p.conditions.exists(c, c.type == 'ResolvedRefs' && c.status == 'True' &&
+        c.observedGeneration == metadata.generation))

@@ -1,0 +1,19 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: echo-envoy
+  namespace: echo
+spec:
+  endpointSelector:
+    matchLabels:
+      app: echo
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:gateway.envoyproxy.io/owning-gateway-name: echo-envoy
+            k8s:gateway.envoyproxy.io/owning-gateway-namespace: echo
+      toPorts:
+        - ports:
+            - port: "5678"
+              protocol: TCP

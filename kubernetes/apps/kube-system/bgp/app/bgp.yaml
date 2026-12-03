@@ -1,0 +1,61 @@
+apiVersion: cilium.io/v2
+kind: CiliumBGPClusterConfig
+metadata:
+  name: lan
+spec:
+  nodeSelector:
+    matchExpressions:
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+  bgpInstances:
+    - name: lan
+      localASN: ${BGP_LOCAL_ASN}
+      peers:
+        - name: router
+          peerAddress: "${BGP_ROUTER}"
+          peerASN: ${BGP_PEER_ASN}
+          peerConfigRef:
+            name: lan
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPPeerConfig
+metadata:
+  name: lan
+spec:
+  families:
+    - afi: ipv4
+      safi: unicast
+      advertisements:
+        matchLabels:
+          lan-gateway: echo
+---
+apiVersion: cilium.io/v2
+kind: CiliumBGPAdvertisement
+metadata:
+  name: echo
+  labels:
+    lan-gateway: echo
+spec:
+  advertisements:
+    - advertisementType: Service
+      service:
+        addresses:
+          - LoadBalancerIP
+      selector:
+        matchLabels:
+          lan-gateway: echo
+          io.kubernetes.service.name: echo-envoy
+          io.kubernetes.service.namespace: kube-system
+---
+apiVersion: cilium.io/v2
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: echo-bgp
+spec:
+  blocks:
+    - cidr: "${BGP_VIP}/32"
+  serviceSelector:
+    matchLabels:
+      lan-gateway: echo
+      io.kubernetes.service.name: echo-envoy
+      io.kubernetes.service.namespace: kube-system

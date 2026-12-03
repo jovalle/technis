@@ -1,0 +1,18 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: bgp
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: cilium
+  interval: 5m
+  path: ./kubernetes/apps/kube-system/bgp/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: lan-gateway

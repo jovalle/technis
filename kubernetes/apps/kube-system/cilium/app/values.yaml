@@ -41,6 +41,8 @@ gatewayAPI:
     create: false
 l2announcements:
   enabled: true
+bgpControlPlane:
+  enabled: true
 k8sClientRateLimit:
   qps: 20
   burst: 40
