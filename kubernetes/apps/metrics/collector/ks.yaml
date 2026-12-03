@@ -1,0 +1,21 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: metrics
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: infisical
+  interval: 5m
+  path: ./kubernetes/apps/metrics/collector/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: infisical-inputs
+      - kind: Secret
+        name: metrics-inputs
+  wait: true

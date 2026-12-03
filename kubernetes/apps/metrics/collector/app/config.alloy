@@ -1,0 +1,110 @@
+prometheus.remote_write "central" {
+  external_labels = {
+    cluster = "technis",
+  }
+
+  endpoint {
+    url = sys.env("METRICS_URL")
+
+    basic_auth {
+      username      = "metrics"
+      password_file = "/var/run/writer/password"
+    }
+  }
+}
+
+prometheus.scrape "apiserver" {
+  targets = [{
+    "__address__" = "kubernetes.default.svc:443",
+    "instance"    = "kubernetes",
+  }]
+  job_name          = "apiserver"
+  scheme            = "https"
+  bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+  scrape_interval   = "30s"
+  forward_to        = [prometheus.relabel.apiserver.receiver]
+
+  tls_config {
+    ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+  }
+}
+
+prometheus.relabel "apiserver" {
+  forward_to = [prometheus.remote_write.central.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "kubernetes_build_info"
+    action        = "keep"
+  }
+}
+
+prometheus.scrape "flux" {
+  targets = [{
+    "__address__" = "flux-operator.flux-system.svc:8080",
+    "instance"    = "flux-operator",
+  }]
+  job_name        = "flux-operator"
+  scrape_interval = "30s"
+  forward_to      = [prometheus.relabel.flux.receiver]
+}
+
+prometheus.relabel "flux" {
+  forward_to = [prometheus.remote_write.central.receiver]
+
+  rule {
+    source_labels = ["__name__"]
+    regex         = "flux_instance_info"
+    action        = "keep"
+  }
+
+  rule {
+    regex  = "uid"
+    action = "labeldrop"
+  }
+}
+
+prometheus.scrape "state" {
+  targets = [{
+    "__address__" = "kube-state-metrics.metrics.svc:8080",
+    "instance"    = "kube-state-metrics",
+  }]
+  job_name        = "kube-state-metrics"
+  scrape_interval = "30s"
+  forward_to      = [prometheus.relabel.state.receiver]
+}
+
+prometheus.relabel "state" {
+  forward_to = [prometheus.remote_write.central.receiver]
+
+  rule {
+    source_labels = ["__name__", "condition"]
+    regex         = "kube_node_created;|kube_node_info;|kube_node_status_condition;Ready"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__name__", "os_image"]
+    regex         = "kube_node_info;Talos [(](v[^)]+)[)]"
+    target_label  = "version_id"
+  }
+
+  rule {
+    source_labels = ["__name__", "version_id"]
+    regex         = "kube_node_info;v.+"
+    target_label  = "name"
+    replacement   = "Talos"
+  }
+
+  rule {
+    source_labels = ["__name__", "name"]
+    regex         = "kube_node_info;Talos"
+    target_label  = "__name__"
+    replacement   = "node_os_info"
+  }
+
+  rule {
+    regex  = "container_runtime_version|internal_ip|kernel_version|kubelet_version|kubeproxy_version|os_image|pod_cidr|provider_id|system_uuid"
+    action = "labeldrop"
+  }
+}
