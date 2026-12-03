@@ -68,20 +68,3 @@ spec:
     - name: http
       port: 80
       targetPort: http
----
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
-metadata:
-  name: echo
-  namespace: echo
-spec:
-  endpointSelector:
-    matchLabels:
-      app: echo
-  ingress:
-    - fromEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "5678"
-              protocol: TCP

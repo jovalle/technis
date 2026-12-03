@@ -1,7 +1,6 @@
 """Bootstrap the Kubernetes network and GitOps controllers."""
 
 import argparse
-import ipaddress
 import json
 from pathlib import Path
 import re
@@ -12,28 +11,8 @@ import sys
 BOOTSTRAP = Path(__file__).resolve().parent
 APPS = BOOTSTRAP.parent / 'apps'
 VAULT = BOOTSTRAP.parents[1] / 'bin' / 'vault'
-PRIVATE_NETWORKS = tuple(map(ipaddress.IPv4Network, ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')))
 OPERATOR_CHART = 'oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator'
 OPERATOR_VERSION = '0.64.0'
-
-
-def echo_network(settings):
-    address = ipaddress.IPv4Address(settings['ECHO_IP'])
-    network = ipaddress.IPv4Network(settings['LAN_CIDR'])
-    interface = settings['LAN_INTERFACE']
-    if not any(network.subnet_of(private) for private in PRIVATE_NETWORKS):
-        raise ValueError('Echo source range must be private IPv4')
-    if address not in network or address in (network.network_address, network.broadcast_address):
-        raise ValueError('Echo address must be a host address in the LAN')
-    device = r'[A-Za-z0-9_-]+(?:\\\.[A-Za-z0-9_-]+)*'
-    if not re.fullmatch(rf'\^(?:{device}|\({device}(?:\|{device})*\))\$', interface):
-        raise ValueError('Echo interface must match exact LAN interface names')
-    return {
-        'apiVersion': 'v1',
-        'kind': 'Secret',
-        'metadata': {'name': 'lan-echo', 'namespace': 'flux-system'},
-        'stringData': {'ECHO_IP': str(address), 'LAN_CIDR': str(network), 'LAN_INTERFACE': interface},
-    }
 
 
 def run(*argv, input=None, capture=False):
@@ -73,19 +52,17 @@ def network(kube, helm):
     run(*kube, '-n', 'kube-system', 'rollout', 'status', 'daemonset/cilium', '--timeout=180s')
 
 
-def flux(kube, helm, branch):
+def flux(kube, helm, branch, context):
     if not branch:
         raise ValueError('Supply the Git branch Flux should reconcile')
     run('git', 'check-ref-format', '--branch', branch, capture=True)
-    private = run(sys.executable, '-B', str(VAULT), 'get', 'kubernetes/echo/network', capture=True)
-    settings = echo_network(json.loads(private))
     run(*kube, '-n', 'kube-system', 'rollout', 'status', 'daemonset/cilium', '--timeout=30s')
     tolerations = [{'key': 'node-role.kubernetes.io/control-plane',
                     'operator': 'Exists', 'effect': 'NoSchedule'}]
     run(*helm, 'upgrade', '--install', 'flux-operator', OPERATOR_CHART, '--version', OPERATOR_VERSION,
         '--namespace', 'flux-system', '--create-namespace', '--wait', '--timeout', '4m',
         '--set-json', 'tolerations=' + json.dumps(tolerations, separators=(',', ':')))
-    run(*kube, 'apply', '--server-side', '-f', '-', input=json.dumps(settings))
+    run(sys.executable, '-B', str(BOOTSTRAP / 'edge.py'), 'apply', '--context', context)
     run(*kube, 'wait', '--for=condition=Established', 'crd/fluxinstances.fluxcd.controlplane.io', '--timeout=90s')
     ref = json.dumps("refs/heads/" + branch)
     instance = run('yq', '.spec.sync.ref = ' + ref,
@@ -105,7 +82,7 @@ def main():
     if args.phase == 'network':
         network(kube, helm)
     else:
-        flux(kube, helm, args.branch)
+        flux(kube, helm, args.branch, args.context)
 
 
 if __name__ == '__main__':

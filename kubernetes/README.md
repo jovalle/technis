@@ -1,18 +1,20 @@
 # Talos GitOps Bootstrap
 
-The cluster uses Cilium for Kubernetes IPAM, kube-proxy replacement, L2 announcements, load-balancer IP allocation, and Gateway API. The Helm bootstrap and Flux read the same Cilium chart digest and values file. Cilium 1.21 is pinned to a prerelease because its published Kubernetes compatibility matrix includes Kubernetes 1.37.
+Cilium handles Kubernetes IPAM, kube-proxy replacement through KubePrism, and BGP advertisements to UniFi. Envoy Gateway owns HTTP and HTTPS. Only the Envoy Service VIP is advertised, and its source range is limited to the Lab LAN.
 
 ## Bootstrap on the Lab Cluster
 
-Use the existing Infisical-backed Kubernetes context and confirm the API is reachable. For a CNI cutover, first apply the reviewed Talos machine configuration and suspend the legacy Flannel DaemonSet. Keep direct Talos API access available. Suspend kube-proxy once Cilium is healthy and recreate CoreDNS pods under Cilium.
+Use the existing Infisical-backed Kubernetes context. For a CNI cutover, first apply the reviewed Talos machine configuration and suspend the legacy Flannel DaemonSet. Keep direct Talos API access available. Suspend kube-proxy once Cilium is healthy and recreate CoreDNS pods under Cilium.
 
 1. Run `python3 kubernetes/bootstrap/run.py network --context technis`.
-2. Store the echo address, permitted source CIDR and interface expression in `vault://technis/kubernetes/echo/network` as `ECHO_IP`, `LAN_CIDR` and `LAN_INTERFACE`. The address must be outside DHCP and verified unused. The bootstrap passes this record directly to Kubernetes.
-3. Run `python3 kubernetes/bootstrap/run.py flux --context technis --branch BRANCH` against the branch containing this tree.
-4. Verify the `flux-system` Git source and the `gateway`, `cilium` and `echo` Kustomizations. Verify the Gateway reports `Programmed`, its HTTPRoute reports `Accepted`, and the LAN response body matches the deployed revision.
+2. Review `python3 kubernetes/bootstrap/edge.py plan`. The approved peering nodes, router, routed VIP, LAN ranges, and exact private DNS authority and hostname come from `vault://technis/kubernetes/gateway/network`.
+3. Run `python3 kubernetes/bootstrap/run.py flux --context technis --branch BRANCH` against the branch containing this tree. The command provisions the UniFi route filters, private DNS zone, scoped TSIG, and CA inputs before Git reconciliation starts. To reconcile those inputs again on a running cluster, use `python3 kubernetes/bootstrap/edge.py apply --context technis`.
+4. Run `python3 kubernetes/bootstrap/probe.py --context technis`. It checks all expected Cilium peers, UniFi’s learned route, the private A record, HTTP redirect, HTTPS trust and response, and a failed connection from a non-Lab source.
 
-## Verify Reconciliation and Rollback
+## DNS and Certificate Ownership
 
-Change the echo response in `apps/echo/echo/app/app.yaml` on the watched branch. Observe the new source and app revisions, then verify the response from the LAN. Revert the Git commit and observe the new revert revision and the original response.
+ExternalDNS manages the opted-in Envoy echo HTTPRoute with an exact A and ownership TXT scope in a dedicated Technitium zone. cert-manager issues its certificate from the private Lab CA. Export only the public CA certificate with `python3 kubernetes/bootstrap/edge.py ca` for clients that need to trust the route. The signing key and TSIG remain in Infisical and their consuming Kubernetes Secrets.
 
-Keep the existing signed Talos PXE and AMT recovery available independently of Kubernetes. Qualify Metal3 on a disposable target before enrolling a Talos node.
+## Recovery
+
+Keep signed Talos PXE and AMT recovery available independently of Kubernetes. A Git revert restores the previous route manifests if needed. The bootstrap refuses to overwrite a different UniFi BGP configuration or take over a DNS zone with other writers.

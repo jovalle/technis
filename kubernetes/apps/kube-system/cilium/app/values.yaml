@@ -36,11 +36,9 @@ securityContext:
 envoy:
   enabled: false
 gatewayAPI:
-  enabled: true
-  gatewayClass:
-    create: false
+  enabled: false
 l2announcements:
-  enabled: true
+  enabled: false
 bgpControlPlane:
   enabled: true
 k8sClientRateLimit:

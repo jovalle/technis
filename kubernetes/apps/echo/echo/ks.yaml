@@ -12,23 +12,8 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
-  postBuild:
-    substituteFrom:
-      - kind: Secret
-        name: lan-echo
   healthChecks:
     - apiVersion: apps/v1
       kind: Deployment
       name: echo
       namespace: echo
-    - apiVersion: gateway.networking.k8s.io/v1
-      kind: Gateway
-      name: echo
-      namespace: echo
-  healthCheckExprs:
-    - apiVersion: gateway.networking.k8s.io/v1
-      kind: Gateway
-      current: >-
-        has(status.conditions) &&
-        status.conditions.exists(c, c.type == 'Programmed' &&
-        c.status == 'True' && c.observedGeneration == metadata.generation)

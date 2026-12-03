@@ -1,65 +1,53 @@
-"""Verify private DNS, TLS, and the live Envoy echo route from the LAN."""
+"""Verify the UniFi BGP route, private DNS, TLS, and the live Envoy echo."""
 
 import argparse
 import json
+import os
 import shlex
 import subprocess
 import sys
 import time
+from urllib.parse import urlsplit
 
 from dns import NETWORK, vault
 from edge import CA, KUBE_CONTEXT
 
 
-REMOTE = r'''
-from http.client import HTTPResponse
+SSH = ['ssh', '-o', 'StrictHostKeyChecking=yes', '-o', 'ConnectTimeout=5']
+LAN = r'''
+set -eu
+IFS= read -r vip
+IFS= read -r host
+IFS= read -r source
+route=$(ip -o -4 route show exact "$vip/32")
+case "$route" in
+  *"proto bgp"*) ;;
+  *) exit 10 ;;
+esac
+redirect=$(curl --noproxy '*' --interface "$source" --resolve "$host:80:$vip" --max-time 5 \
+  -sS -o /dev/null -w '%{http_code} %{redirect_url}' "http://$host/")
+[ "$redirect" = "301 https://$host/" ] || [ "$redirect" = "308 https://$host/" ]
+response=$(curl --noproxy '*' --interface "$source" --resolve "$host:443:$vip" --max-time 5 \
+  --cacert /dev/stdin -fsS "https://$host/")
+[ "$response" = response-v1 ]
+'''
+DNS = r'''
 from ipaddress import ip_address, ip_network
-import json
-import socket
-import ssl
-import subprocess
-import sys
-
-data = json.load(sys.stdin)
-host, vip, local, cidr = (data[key] for key in
-    ('ECHO_HOST', 'BGP_VIP', 'EXTERNAL_DNS_HOST', 'LAN_CIDR'))
-lan = ip_network(cidr)
-answer = subprocess.check_output(
-    ['dig', '@' + local, host, 'A', '+short', '+time=2', '+tries=1'], text=True)
-if answer.split() != [vip]:
-    raise ValueError('Private DNS has not published the expected record')
-
-def connect(source, port):
-    return socket.create_connection((vip, port), timeout=5, source_address=(source, 0))
-
-def request(sock):
-    sock.sendall(('GET / HTTP/1.1\r\nHost: ' + host + '\r\nConnection: close\r\n\r\n').encode())
-    response = HTTPResponse(sock)
-    response.begin()
-    return response
-
-with connect(local, 80) as wire:
-    redirect = request(wire)
-    if redirect.status not in (301, 308) or redirect.headers.get('Location', '').rstrip('/') != 'https://' + host:
-        raise ValueError('Unexpected HTTP redirect')
-
-context = ssl.create_default_context(cadata=data['ca'])
-with context.wrap_socket(connect(local, 443), server_hostname=host) as wire:
-    response = request(wire)
-    if response.status != 200 or response.read().decode().strip() != 'response-v1':
-        raise ValueError('Unexpected echo response')
-
-routes = json.loads(subprocess.check_output(['ip', '-j', '-4', 'route', 'get', '192.0.2.1']))
-source = routes[0].get('prefsrc')
-if not source or ip_address(source) in lan:
-    raise ValueError('No suitable non-LAN source for a denial test')
+import json, socket, subprocess, sys
+doc=json.load(sys.stdin)
+vip, host, dns = (doc[k] for k in ('BGP_VIP','ECHO_HOST','EXTERNAL_DNS_HOST'))
+answer=subprocess.check_output(['dig','@'+dns,host,'A','+short','+time=2','+tries=1'],text=True)
+if answer.split()!=[vip]:
+    raise SystemExit(11)
+routes=json.loads(subprocess.check_output(['ip','-j','-4','route','get','192.0.2.1']))
+source=routes[0].get('prefsrc')
+if not source or ip_address(source) in ip_network(doc['LAN_CIDR']):
+    raise SystemExit(12)
 try:
-    with connect(source, 443):
-        pass
+    with socket.create_connection((vip,443),timeout=4,source_address=(source,0)):
+        raise SystemExit(13)
 except OSError:
-    print('LAN DNS, HTTP redirect, trusted TLS and echo response verified; non-LAN connection blocked')
-else:
-    raise ValueError('The new VIP accepted a connection from outside the LAN')
+    pass
 '''
 
 
@@ -77,31 +65,56 @@ def ready(resource, condition):
                for item in resource.get('status', {}).get('conditions', []))
 
 
+def peer_count(context):
+    report = get(context, 'kube-system', 'ciliumbgpnodeconfigs')
+    return sum(any(peer.get('peeringState') == 'established'
+                   for instance in node.get('status', {}).get('bgpInstances', [])
+                   for peer in instance.get('peers', [])) for node in report.get('items', []))
+
+
+def router():
+    folder = 'network/unifi'
+    host = urlsplit(vault('get', folder + '/access_url')).hostname
+    if not host:
+        raise ValueError('Invalid UniFi address')
+    if 'ssh_password' in vault('list', folder).splitlines():
+        command = ['sshpass', '-e', *SSH, '-o', 'PreferredAuthentications=password,keyboard-interactive',
+                   '-o', 'NumberOfPasswordPrompts=1']
+        environment = os.environ | {'SSHPASS': vault('get', folder + '/ssh_password')}
+    else:
+        command, environment = [*SSH, '-o', 'BatchMode=yes'], None
+    return [*command, 'root@' + host, 'sh -c ' + shlex.quote(LAN)], environment
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--context', default=KUBE_CONTEXT)
     parser.add_argument('--timeout', type=int, default=360)
     args = parser.parse_args()
     settings = json.loads(vault('get', NETWORK))
-    settings['ca'] = json.loads(vault('get', CA))['tls.crt']
+    cert = json.loads(vault('get', CA))['tls.crt']
+    uplink, environment = router()
+    payload = '\n'.join((settings['BGP_VIP'], settings['ECHO_HOST'], settings['BGP_ROUTER'], cert))
     until = time.monotonic() + args.timeout
     while time.monotonic() < until:
         gateway = get(args.context, 'echo', 'gateway/echo-envoy')
         certificate = get(args.context, 'echo', 'certificate/echo-envoy')
         dns = get(args.context, 'flux-system', 'kustomization/external-dns')
-        addrs = {item.get('value') for item in gateway.get('status', {}).get('addresses', [])}
-        if (ready(gateway, 'Programmed') and settings['BGP_VIP'] in addrs
-                and ready(certificate, 'Ready') and ready(dns, 'Ready')):
-            result = subprocess.run(
-                ['ssh', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', 'stargate',
-                 'python3 -c ' + shlex.quote(REMOTE)], input=json.dumps(settings),
-                capture_output=True, text=True, timeout=23,
-            )
-            if result.returncode == 0:
-                print(result.stdout.strip())
-                return
-            if 'The new VIP accepted a connection from outside the LAN' in result.stderr:
-                raise RuntimeError('The new VIP accepted a connection from outside the LAN')
+        addresses = {item.get('value') for item in gateway.get('status', {}).get('addresses', [])}
+        if (ready(gateway, 'Programmed') and settings['BGP_VIP'] in addresses
+                and ready(certificate, 'Ready') and ready(dns, 'Ready')
+                and peer_count(args.context) == len(settings['BGP_NODES'])):
+            lan_test = subprocess.run(uplink, input=payload, env=environment,
+                                      capture_output=True, text=True, timeout=20)
+            if lan_test.returncode == 0:
+                dns_test = subprocess.run(
+                    [*SSH, '-o', 'BatchMode=yes', 'stargate', 'python3 -c ' + shlex.quote(DNS)],
+                    input=json.dumps(settings), capture_output=True, text=True, timeout=15)
+                if dns_test.returncode == 0:
+                    print('BGP route, private DNS, HTTP redirect, trusted TLS and echo verified; non-LAN connection blocked')
+                    return
+                if dns_test.returncode == 13:
+                    raise RuntimeError('The new VIP accepted a connection from outside the LAN')
         time.sleep(5)
     raise TimeoutError('The dedicated LAN echo did not pass its end-to-end checks')
 

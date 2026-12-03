@@ -44,9 +44,14 @@ def render_secret(namespace, name, values, *, type_='Opaque'):
 def inputs(context, network):
     kube = ('kubectl', '--context', context)
     run(*kube, 'get', '--raw=/readyz', capture=True)
-    run(*kube, 'apply', '--server-side', '-f', '-', input=json.dumps({
-        'apiVersion': 'v1', 'kind': 'Namespace', 'metadata': {'name': 'external-dns'},
-    }))
+    for namespace, labels in (
+        ('external-dns', {}),
+        ('echo', {'pod-security.kubernetes.io/enforce': 'restricted'}),
+    ):
+        run(*kube, 'apply', '--server-side', '-f', '-', input=json.dumps({
+            'apiVersion': 'v1', 'kind': 'Namespace',
+            'metadata': {'name': namespace, 'labels': labels},
+        }))
     records = (
         render_secret('flux-system', 'lan-gateway', {key: str(network[key]) for key in SUBSTITUTIONS}),
         render_secret('external-dns', 'technitium-tsig',
