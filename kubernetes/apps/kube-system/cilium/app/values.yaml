@@ -39,6 +39,11 @@ gatewayAPI:
   enabled: false
 l2announcements:
   enabled: false
+# Give Helm explicit values for flags left behind by the bootstrap release.
+extraConfig:
+  enable-envoy-config: "false"
+  enable-gateway-api: "false"
+  enable-l2-announcements: "false"
 bgpControlPlane:
   enabled: true
 k8sClientRateLimit:
