@@ -10,3 +10,4 @@ resources:
   - rook-ceph
   - metrics
   - kopiur-system
+  - spegel

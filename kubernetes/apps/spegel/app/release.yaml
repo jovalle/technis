@@ -1,0 +1,39 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: spegel
+spec:
+  interval: 30m
+  url: oci://ghcr.io/spegel-org/helm-charts/spegel
+  ref:
+    # Spegel 0.8.2
+    digest: sha256:2449e91ce3ae949433126f2a3293270937be23391798b486b26c173043ee759f
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: spegel
+spec:
+  releaseName: spegel
+  interval: 5m
+  chartRef:
+    kind: OCIRepository
+    name: spegel
+  install:
+    strategy:
+      name: RetryOnFailure
+  upgrade:
+    strategy:
+      name: RetryOnFailure
+  values:
+    networkPolicy:
+      enabled: true
+    spegel:
+      containerdRegistryConfigPath: /etc/cri/conf.d/hosts
+      debugWebEnabled: false
+      mirroredRegistries:
+        - https://registry.k8s.io
+      prependExisting: true

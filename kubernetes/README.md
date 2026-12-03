@@ -43,6 +43,12 @@ Flux installs Kopiur and the `nexus` ClusterRepository. Garage stores the encryp
 1. Run `python3 kubernetes/bootstrap/backup.py prepare`. It configures the dedicated native services on nexus, uses the credential bundle at `vault://technis/kubernetes/backup/s3`, and applies the cluster bootstrap inputs.
 2. Run `python3 kubernetes/bootstrap/backup.py probe` after Flux reconciles. The test writes two files to a Rook PVC and stops the writer before its direct backup. It checks for new S3 objects, deletes the source PVC, restores the snapshot to a new namespace, and compares both files by checksum. It retains the snapshot and restored claim for inspection.
 
+## Spegel Image Mirror
+
+Flux installs Spegel on every Talos node. It shares public `registry.k8s.io` content and keeps the upstream registry as a fallback. The pinned chart writes the mirror configuration to `/etc/cri/conf.d/hosts`.
+
+The Talos site configuration in Infisical includes [the CRI customization](bootstrap/spegel.yaml) so Containerd retains the layers that peers need to pull. Apply this Talos configuration before deploying the Flux release on a fresh cluster. On a running cluster, apply it one node at a time because Talos restarts its CRI service when the customization changes.
+
 ## Recovery
 
 Keep signed Talos PXE and AMT recovery available independently of Kubernetes. A Git revert restores the previous route manifests if needed. The bootstrap refuses to overwrite a different UniFi BGP configuration or take over a DNS zone with other writers.
