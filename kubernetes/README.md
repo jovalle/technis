@@ -13,6 +13,6 @@ Use the existing Infisical-backed Kubernetes context and confirm the API is reac
 
 ## Verify Reconciliation and Rollback
 
-Change the echo response in `apps/echo/app.yaml` on the watched branch. Observe the new source and app revisions, then verify the response from the LAN. Revert the Git commit and observe the new revert revision and the original response.
+Change the echo response in `apps/echo/echo/app/app.yaml` on the watched branch. Observe the new source and app revisions, then verify the response from the LAN. Revert the Git commit and observe the new revert revision and the original response.
 
 Keep the existing signed Talos PXE and AMT recovery available independently of Kubernetes. Qualify Metal3 on a disposable target before enrolling a Talos node.

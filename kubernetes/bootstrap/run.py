@@ -25,7 +25,8 @@ def echo_network(settings):
         raise ValueError('Echo source range must be private IPv4')
     if address not in network or address in (network.network_address, network.broadcast_address):
         raise ValueError('Echo address must be a host address in the LAN')
-    if not re.fullmatch(r'\^\(?[A-Za-z0-9_-]+(?:(?:\\\.)[A-Za-z0-9_-]+)*(?:\|[A-Za-z0-9_-]+(?:(?:\\\.)[A-Za-z0-9_-]+)*)*\)?\$', interface):
+    device = r'[A-Za-z0-9_-]+(?:\\\.[A-Za-z0-9_-]+)*'
+    if not re.fullmatch(rf'\^(?:{device}|\({device}(?:\|{device})*\))\$', interface):
         raise ValueError('Echo interface must match exact LAN interface names')
     return {
         'apiVersion': 'v1',
@@ -40,23 +41,35 @@ def run(*argv, input=None, capture=False):
                           capture_output=capture).stdout
 
 
+def flannel_stopped(daemon, pods):
+    identity = daemon['metadata']
+    status = daemon.get('status', {})
+    if status.get('observedGeneration', 0) < identity['generation']:
+        return False
+    if status.get('desiredNumberScheduled', 0) or status.get('currentNumberScheduled', 0):
+        return False
+    return not any(owner['uid'] == identity['uid']
+                   for pod in pods for owner in pod['metadata'].get('ownerReferences', []))
+
+
 def network(kube, helm):
-    # A pre-existing Flannel DaemonSet must be suspended before adopting its nodes.
     flannel = run(*kube, 'get', 'daemonset', 'kube-flannel', '-n', 'kube-system',
                   '--ignore-not-found', '-o', 'json', capture=True)
-    if flannel and json.loads(flannel)['status'].get('desiredNumberScheduled', 0):
-        raise ValueError('Flannel is still scheduled')
-    release = APPS / 'cilium' / 'release.yaml'
+    if flannel:
+        pods = run(*kube, 'get', 'pods', '-n', 'kube-system', '-o', 'json', capture=True)
+        if not flannel_stopped(json.loads(flannel), json.loads(pods)['items']):
+            raise ValueError('Flannel is still scheduled or terminating')
+    release = APPS / 'kube-system' / 'cilium' / 'app' / 'release.yaml'
     chart = run('yq', '-r', 'select(.kind == "OCIRepository") | .spec.url', str(release), capture=True).strip()
     digest = run('yq', '-r', 'select(.kind == "OCIRepository") | .spec.ref.digest', str(release), capture=True).strip()
     if not re.fullmatch(r'sha256:[a-f0-9]{64}', digest):
         raise ValueError('Cilium chart needs an immutable digest')
-    gateway = run('kubectl', 'kustomize', str(APPS / 'gateway'), capture=True)
+    gateway = run('kubectl', 'kustomize', str(APPS / 'kube-system' / 'gateway' / 'app'), capture=True)
     run(*kube, 'apply', '--server-side', '-f', '-', input=gateway)
     run(*kube, 'wait', '--for=condition=Established', 'crd/gateways.gateway.networking.k8s.io',
         'crd/httproutes.gateway.networking.k8s.io', '--timeout=90s')
     run(*helm, 'upgrade', '--install', 'cilium', f'{chart}@{digest}', '--namespace', 'kube-system',
-        '-f', str(APPS / 'cilium' / 'values.yaml'), '--wait', '--timeout', '6m')
+        '-f', str(APPS / 'kube-system' / 'cilium' / 'app' / 'values.yaml'), '--wait', '--timeout', '6m')
     run(*kube, '-n', 'kube-system', 'rollout', 'status', 'daemonset/cilium', '--timeout=180s')
 
 
