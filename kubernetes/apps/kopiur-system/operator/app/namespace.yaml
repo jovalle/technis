@@ -3,4 +3,5 @@ kind: Namespace
 metadata:
   name: kopiur-system
   labels:
+    kopiur.home-operations.com/repository: nexus
     pod-security.kubernetes.io/enforce: restricted

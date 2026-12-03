@@ -68,6 +68,8 @@ def dataset():
         command('useradd', '--system', '--user-group', '--home-dir', str(DATA),
                 '--no-create-home', '--shell', '/usr/sbin/nologin', ACCOUNT)
         user = pwd.getpwnam(ACCOUNT)
+    os.chown(DATA, 0, user.pw_gid)
+    DATA.chmod(0o750)
     for name in ('metadata', 'objects'):
         path = DATA / name
         path.mkdir(mode=0o700, exist_ok=True)
@@ -76,8 +78,8 @@ def dataset():
 
 def layouts(endpoint, sources):
     access = '\n'.join(f'      allow {source};' for source in (*sources, endpoint))
-    config = '''metadata_dir = "/mnt/data/kopiur/metadata"
-data_dir = "/mnt/data/kopiur/objects"
+    config = '''metadata_dir = "/var/lib/kopiur-s3/data/metadata"
+data_dir = "/var/lib/kopiur-s3/data/objects"
 db_engine = "sqlite"
 replication_factor = 1
 rpc_bind_addr = "127.0.0.1:13901"
@@ -135,7 +137,8 @@ ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
-ReadWritePaths=/mnt/data/kopiur
+BindPaths=/mnt/data/kopiur:/var/lib/kopiur-s3/data
+ReadWritePaths=/var/lib/kopiur-s3/data
 
 [Install]
 WantedBy=multi-user.target
@@ -173,6 +176,7 @@ def configure(data):
     dataset()
     CONFIG.mkdir(mode=0o755, exist_ok=True)
     GARAGE.parent.mkdir(mode=0o755, exist_ok=True)
+    (GARAGE.parent / 'data').mkdir(mode=0o755, exist_ok=True)
     existing = None
     if GARAGE.exists():
         with GARAGE.open('rb') as stream:
@@ -208,26 +212,28 @@ def configure(data):
         else:
             command('systemctl', 'start', service)
     env = os.environ | {'GARAGE_RPC_SECRET': data['rpc']}
-    healthy = False
     for _ in range(20):
         try:
-            status = command(str(GARAGE), '-c', str(CONFIG / 'garage.toml'), 'status', env=env)
-            healthy = b'HEALTHY NODES' in status
+            pid = int(command('systemctl', 'show', '--property=MainPID', '--value', 'kopiur-s3'))
+            if pid:
+                admin = ('nsenter', '--target', str(pid), '--mount',
+                         str(GARAGE), '-c', str(CONFIG / 'garage.toml'))
+                status = command(*admin, 'status', env=env)
+                if b'HEALTHY NODES' in status:
+                    break
         except subprocess.CalledProcessError:
-            time.sleep(2)
-            continue
-        if healthy:
-            break
-    if not healthy:
+            pass
+        time.sleep(2)
+    else:
         raise ValueError('Garage did not report a healthy storage node')
-    command(str(GARAGE), '-c', str(CONFIG / 'garage.toml'),
-            'key', 'deny', '--create-bucket', data['access'], env=env)
+    command(*admin, 'key', 'deny', '--create-bucket', data['access'], env=env)
 
 
 def audit(data):
     credentials = ('user = ' + json.dumps(data['access'] + ':' + data['secret']) + '\n').encode()
-    response = command('curl', '--disable', '--silent', '--fail', '--max-time', '12',
+    response = command('curl', '--disable', '--noproxy', '*', '--silent', '--fail', '--max-time', '12',
                        '--cacert', str(CONFIG / 'ca.crt'), '--aws-sigv4', 'aws:amz:garage:s3',
+                       '--header', 'x-amz-content-sha256: ' + hashlib.sha256(b'').hexdigest(),
                        '--config', '-', f"https://{data['address']}:{PORT}/{BUCKET}?list-type=2",
                        input=credentials)
     result = ET.fromstring(response)
