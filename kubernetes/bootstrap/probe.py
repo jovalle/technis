@@ -51,11 +51,17 @@ except OSError:
 '''
 
 
+def attempt(command, *, timeout, **kwargs):
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=timeout, **kwargs)
+    except subprocess.TimeoutExpired:
+        return None
+
+
 def get(context, namespace, resource):
-    process = subprocess.run(['kubectl', '--context', context, '-n', namespace, 'get',
-                              resource, '-o', 'json', '--request-timeout=5s'],
-                             capture_output=True, text=True, timeout=12)
-    return json.loads(process.stdout) if process.returncode == 0 else {}
+    process = attempt(['kubectl', '--context', context, '-n', namespace, 'get',
+                       resource, '-o', 'json', '--request-timeout=5s'], timeout=12)
+    return json.loads(process.stdout) if process and process.returncode == 0 else {}
 
 
 def ready(resource, condition):
@@ -104,16 +110,15 @@ def main():
         if (ready(gateway, 'Programmed') and settings['BGP_VIP'] in addresses
                 and ready(certificate, 'Ready') and ready(dns, 'Ready')
                 and peer_count(args.context) == len(settings['BGP_NODES'])):
-            lan_test = subprocess.run(uplink, input=payload, env=environment,
-                                      capture_output=True, text=True, timeout=20)
-            if lan_test.returncode == 0:
-                dns_test = subprocess.run(
+            lan_test = attempt(uplink, input=payload, env=environment, timeout=20)
+            if lan_test and lan_test.returncode == 0:
+                dns_test = attempt(
                     [*SSH, '-o', 'BatchMode=yes', 'stargate', 'python3 -c ' + shlex.quote(DNS)],
-                    input=json.dumps(settings), capture_output=True, text=True, timeout=15)
-                if dns_test.returncode == 0:
+                    input=json.dumps(settings), timeout=15)
+                if dns_test and dns_test.returncode == 0:
                     print('BGP route, private DNS, HTTP redirect, trusted TLS and echo verified; non-LAN connection blocked')
                     return
-                if dns_test.returncode == 13:
+                if dns_test and dns_test.returncode == 13:
                     raise RuntimeError('The new VIP accepted a connection from outside the LAN')
         time.sleep(5)
     raise TimeoutError('The dedicated LAN echo did not pass its end-to-end checks')
