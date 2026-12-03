@@ -32,7 +32,7 @@ spec:
       name: tunnel
   listeners:
     - name: https
-      hostname: envoy-tunnel.tunnel.svc.cluster.local
+      hostname: envoy-tunnel.kube-system.svc.cluster.local
       port: 443
       protocol: HTTPS
       allowedRoutes:
@@ -50,7 +50,7 @@ metadata:
   namespace: tunnel
 spec:
   hostnames:
-    - envoy-tunnel.tunnel.svc.cluster.local
+    - envoy-tunnel.kube-system.svc.cluster.local
   parentRefs:
     - name: tunnel
       sectionName: https

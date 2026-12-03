@@ -43,7 +43,7 @@ metadata:
   namespace: tunnel
 spec:
   dnsNames:
-    - envoy-tunnel.tunnel.svc.cluster.local
+    - envoy-tunnel.kube-system.svc.cluster.local
   issuerRef:
     kind: Issuer
     name: origin

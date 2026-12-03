@@ -31,7 +31,14 @@ spec:
       kind: Gateway
       name: tunnel
       namespace: tunnel
+    - apiVersion: cert-manager.io/v1
+      kind: Certificate
+      name: origin
+      namespace: tunnel
   healthCheckExprs:
     - apiVersion: gateway.networking.k8s.io/v1
       kind: Gateway
       current: status.conditions.exists(c, c.type == 'Programmed' && c.status == 'True')
+    - apiVersion: cert-manager.io/v1
+      kind: Certificate
+      current: status.conditions.exists(c, c.type == 'Ready' && c.status == 'True' && c.observedGeneration == metadata.generation)

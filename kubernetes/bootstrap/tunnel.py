@@ -8,9 +8,9 @@ import runpy
 import subprocess
 import sys
 import time
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
+from urllib.request import Request, urlopen
 
 from infisical import CREDENTIALS
 from run import APPS, VAULT, run
@@ -20,17 +20,12 @@ NAME = 'technis-kubernetes'
 PILOT = 'Technis Kubernetes Ingress Test'
 ACCESS = 'kubernetes/tunnel/access'
 NETWORK = 'kubernetes/gateway/network'
-ORIGIN = 'envoy-tunnel.tunnel.svc.cluster.local'
+ORIGIN = 'envoy-tunnel.kube-system.svc.cluster.local'
 RESPONSE = 'tunnel-canary-v1'
 
 
 class APIError(ValueError):
     pass
-
-
-class RejectRedirect(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
 
 
 def secret(vault, project, path, key, *, value=None, exists=False):
@@ -166,6 +161,11 @@ def access_app(vault, request, account, host):
 
 def publish(vault, request, kube, account, dns, host):
     run(*kube, '-n', 'flux-system', 'wait', '--for=condition=Ready', 'ks/tunnel', '--timeout=180s')
+    service, namespace, *_ = ORIGIN.split('.')
+    address = json.loads(run(*kube, '-n', namespace, 'get', 'service/' + service,
+                             '-o', 'json', capture=True))['spec']
+    if address['type'] != 'ClusterIP' or not any(port['port'] == 443 for port in address['ports']):
+        raise ValueError('Expected a ClusterIP Envoy origin on port 443')
     endpoint, tunnel_id = tunnel(request, account)
     team = request('GET', account + '/access/organizations')['auth_domain']
     team_host = urlsplit(team if '://' in team else 'https://' + team).hostname
@@ -201,14 +201,18 @@ def publish(vault, request, kube, account, dns, host):
 
 
 def fetch(host, headers):
-    req = Request('https://' + host + '/', headers=headers)
-    try:
-        with build_opener(RejectRedirect).open(req, timeout=10) as response:
-            return response.status, response.headers, response.read(4096).decode()
-    except HTTPError as error:
-        return error.code, error.headers, ''
-    except URLError:
-        return 0, {}, ''
+    # Query public DNS even when the operator is on the private, split-DNS LAN.
+    options = ''.join(f'header = {json.dumps(name + ": " + value)}\n' for name, value in headers.items())
+    response = subprocess.run([
+        'curl', '--disable', '--noproxy', '*', '--silent', '--max-time', '12',
+        '--doh-url', 'https://cloudflare-dns.com/dns-query',
+        '--resolve', 'cloudflare-dns.com:443:1.1.1.1', '--max-filesize', '262144',
+        '--write-out', '\n%{http_code}\n%{redirect_url}', '--config', '-', 'https://' + host + '/',
+    ], input=options, capture_output=True, text=True, timeout=15)
+    if response.returncode:
+        return 0, '', ''
+    body, status, redirect = response.stdout.rsplit('\n', 2)
+    return int(status), redirect, body
 
 
 def probe(vault, host):
@@ -216,10 +220,10 @@ def probe(vault, host):
     headers = {'CF-Access-Client-Id': auth['client_id'], 'CF-Access-Client-Secret': auth['client_secret']}
     until = time.monotonic() + 180
     while time.monotonic() < until:
-        status, denied, _ = fetch(host, {})
+        status, redirect, _ = fetch(host, {})
         if status == 200:
             raise ValueError('The test hostname accepted an unauthenticated request')
-        location = urlsplit(denied.get('Location', ''))
+        location = urlsplit(redirect)
         blocked = status in (401, 403) or (
             status in (301, 302, 303, 307, 308) and (location.hostname or '').endswith('.cloudflareaccess.com'))
         if blocked:
