@@ -9,3 +9,4 @@ resources:
   - tunnel
   - rook-ceph
   - metrics
+  - kopiur-system

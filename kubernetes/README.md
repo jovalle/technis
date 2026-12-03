@@ -36,6 +36,13 @@ Flux installs Rook and the Ceph RBD CSI driver. The Ceph cluster uses one explic
 - Run `python3 kubernetes/bootstrap/storage.py apply` to seed the Flux disk selection from `vault://technis/kubernetes/rook/disk`. This command applies the recorded selection without altering the disk.
 - Run `python3 kubernetes/bootstrap/storage.py probe` after reconciliation. It provisions a scratch claim, writes a marker, and remounts the claim on another node to read the marker back. The probe removes its scratch namespace afterward.
 
+## Kopiur Backups on nexus
+
+Flux installs Kopiur and the `nexus` ClusterRepository. Garage stores the encrypted Kopia repository on `data/kopiur` on nexus. A dedicated HTTPS listener allows the Talos node addresses, and Kopiur verifies the private CA. Repository credentials come from Infisical. Namespaces must opt in with the `kopiur.home-operations.com/repository: nexus` label.
+
+1. Run `python3 kubernetes/bootstrap/backup.py prepare`. It configures the dedicated native services on nexus, uses the credential bundle at `vault://technis/kubernetes/backup/s3`, and applies the cluster bootstrap inputs.
+2. Run `python3 kubernetes/bootstrap/backup.py probe` after Flux reconciles. The test writes two files to a Rook PVC and stops the writer before its direct backup. It checks for new S3 objects, deletes the source PVC, restores the snapshot to a new namespace, and compares both files by checksum. It retains the snapshot and restored claim for inspection.
+
 ## Recovery
 
 Keep signed Talos PXE and AMT recovery available independently of Kubernetes. A Git revert restores the previous route manifests if needed. The bootstrap refuses to overwrite a different UniFi BGP configuration or take over a DNS zone with other writers.

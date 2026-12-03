@@ -1,0 +1,51 @@
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: ClusterRepository
+metadata:
+  name: nexus
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  backend:
+    s3:
+      bucket: kopiur
+      endpoint: "${KOPIUR_ENDPOINT}"
+      region: garage
+      tls:
+        caBundleRef:
+          configMapName: nexus-ca
+      auth:
+        secretRef:
+          name: nexus-repository
+          namespace: kopiur-system
+  encryption:
+    passwordSecretRef:
+      name: nexus-repository
+      namespace: kopiur-system
+      key: KOPIA_PASSWORD
+  create:
+    enabled: true
+  allowedNamespaces:
+    selector:
+      matchLabels:
+        kopiur.home-operations.com/repository: nexus
+  credentialProjection:
+    allowed: true
+  identityDefaults:
+    hostnameExpr: namespace
+    usernameExpr: policyName
+  moverDefaults:
+    tolerations:
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+    podSecurityContext:
+      fsGroup: 65532
+    securityContext:
+      runAsUser: 65532
+      runAsGroup: 65532
+      runAsNonRoot: true
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop: ["ALL"]
+      seccompProfile:
+        type: RuntimeDefault

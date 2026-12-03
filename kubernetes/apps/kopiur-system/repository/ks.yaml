@@ -1,0 +1,30 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kopiur-repository
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: kopiur
+    - name: infisical
+  interval: 5m
+  timeout: 10m
+  path: ./kubernetes/apps/kopiur-system/repository/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: infisical-inputs
+      - kind: Secret
+        name: kopiur-inputs
+  healthChecks:
+    - apiVersion: kopiur.home-operations.com/v1alpha1
+      kind: ClusterRepository
+      name: nexus
+  healthCheckExprs:
+    - apiVersion: kopiur.home-operations.com/v1alpha1
+      kind: ClusterRepository
+      current: status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')
