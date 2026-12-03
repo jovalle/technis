@@ -1,6 +1,7 @@
 k8sServiceHost: localhost
 k8sServicePort: "7445"
 kubeProxyReplacement: true
+rollOutCiliumPods: true
 # Flannel uses the default VXLAN port during the CNI cutover.
 tunnelPort: 8473
 ipam:
@@ -44,5 +45,6 @@ k8sClientRateLimit:
   qps: 20
   burst: 40
 operator:
+  rollOutPods: true
   unmanagedPodWatcher:
     restart: false
