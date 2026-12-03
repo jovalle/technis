@@ -8,8 +8,10 @@ spec:
   name: .mgr
   failureDomain: host
   replicated:
-    size: 1
-    requireSafeReplicaSize: false
+    size: 3
+    requireSafeReplicaSize: true
+  parameters:
+    min_size: "2"
 ---
 apiVersion: ceph.rook.io/v1
 kind: CephBlockPool
@@ -20,8 +22,10 @@ metadata:
 spec:
   failureDomain: host
   replicated:
-    size: 1
-    requireSafeReplicaSize: false
+    size: 3
+    requireSafeReplicaSize: true
+  parameters:
+    min_size: "2"
 ---
 apiVersion: storage.k8s.io/v1
 kind: StorageClass
