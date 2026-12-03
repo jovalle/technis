@@ -1,0 +1,37 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tunnel
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: envoy
+    - name: cert-manager
+    - name: infisical
+  interval: 5m
+  path: ./kubernetes/apps/tunnel/tunnel/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: infisical-inputs
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: cloudflared
+      namespace: tunnel
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: canary
+      namespace: tunnel
+    - apiVersion: gateway.networking.k8s.io/v1
+      kind: Gateway
+      name: tunnel
+      namespace: tunnel
+  healthCheckExprs:
+    - apiVersion: gateway.networking.k8s.io/v1
+      kind: Gateway
+      current: status.conditions.exists(c, c.type == 'Programmed' && c.status == 'True')

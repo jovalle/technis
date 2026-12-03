@@ -1,0 +1,39 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: canary
+  namespace: tunnel
+spec:
+  endpointSelector:
+    matchLabels:
+      app: tunnel-canary
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:gateway.envoyproxy.io/owning-gateway-name: tunnel
+            k8s:gateway.envoyproxy.io/owning-gateway-namespace: tunnel
+      toPorts:
+        - ports:
+            - port: "5678"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: tunnel-envoy
+  namespace: kube-system
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s:gateway.envoyproxy.io/owning-gateway-name: tunnel
+      k8s:gateway.envoyproxy.io/owning-gateway-namespace: tunnel
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tunnel
+            k8s:app: cloudflared
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP

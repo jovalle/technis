@@ -21,6 +21,14 @@ The Flux bootstrap provisions an Infisical project dedicated to Kubernetes and a
 
 To reapply the bootstrap inputs on a running cluster, run `python3 kubernetes/bootstrap/infisical.py apply`. Run `python3 kubernetes/bootstrap/infisical.py probe` to compare the Infisical and Kubernetes canaries in memory. Run `python3 kubernetes/bootstrap/infisical.py rotate` to replace the dedicated Infisical canary and verify the periodic controller updates the same Kubernetes Secret. Both checks report status without printing values.
 
+## Cloudflare Access Tunnel
+
+Flux runs two cloudflared connectors on separate nodes and a dedicated Envoy Gateway on a ClusterIP Service. cert-manager supplies the origin certificate, cloudflared verifies it, and Cilium limits access to the origin proxy and its canary. The existing BGP gateway handles the LAN echo.
+
+1. Run `python3 kubernetes/bootstrap/tunnel.py prepare` to seed the connector token in the Kubernetes Infisical project and apply the namespaced External Secrets credentials. The Flux bootstrap also runs this step.
+2. After Flux reconciles, run `python3 kubernetes/bootstrap/tunnel.py publish` to apply the dedicated service-token Access policy, require a matching Access JWT at cloudflared, and publish the exact canary hostname. The hostname uses `k8s-ingress-test` in the active Cloudflare zone that contains the LAN DNS suffix.
+3. Run `python3 kubernetes/bootstrap/tunnel.py probe` to verify the unauthenticated request is blocked and the scoped Access service token reaches the Envoy canary. The probe reads its credential from `vault://technis/kubernetes/tunnel/access`.
+
 ## Recovery
 
 Keep signed Talos PXE and AMT recovery available independently of Kubernetes. A Git revert restores the previous route manifests if needed. The bootstrap refuses to overwrite a different UniFi BGP configuration or take over a DNS zone with other writers.
