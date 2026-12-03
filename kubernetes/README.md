@@ -29,6 +29,13 @@ Flux runs two cloudflared connectors on separate nodes and a dedicated Envoy Gat
 2. After Flux reconciles, run `python3 kubernetes/bootstrap/tunnel.py publish` to apply the dedicated service-token Access policy, require a matching Access JWT at cloudflared, and publish the exact canary hostname. The hostname uses `k8s-ingress-test` in the active Cloudflare zone that contains the LAN DNS suffix.
 3. Run `python3 kubernetes/bootstrap/tunnel.py probe` to verify the unauthenticated request is blocked and the scoped Access service token reaches the Envoy canary. The probe reads its credential from `vault://technis/kubernetes/tunnel/access`.
 
+## Rook Block Storage
+
+Flux installs Rook and the Ceph RBD CSI driver. The Ceph cluster uses one explicitly selected NVMe on the reviewed node. The `ceph-block` StorageClass is opt-in and keeps one copy of each volume.
+
+- Run `python3 kubernetes/bootstrap/storage.py apply` to seed the Flux disk selection from `vault://technis/kubernetes/rook/disk`. This command applies the recorded selection without altering the disk.
+- Run `python3 kubernetes/bootstrap/storage.py probe` after reconciliation. It provisions a scratch claim, writes a marker, and remounts the claim on another node to read the marker back. The probe removes its scratch namespace afterward.
+
 ## Recovery
 
 Keep signed Talos PXE and AMT recovery available independently of Kubernetes. A Git revert restores the previous route manifests if needed. The bootstrap refuses to overwrite a different UniFi BGP configuration or take over a DNS zone with other writers.

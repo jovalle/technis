@@ -1,0 +1,44 @@
+apiVersion: ceph.rook.io/v1
+kind: CephCluster
+metadata:
+  name: rook-ceph
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  dataDirHostPath: /var/lib/rook
+  cephVersion:
+    image: quay.io/ceph/ceph:v20.2.4@sha256:6bb1c8a42fbc0bf87938946990b65174466997bc11c31eb5a323225a779fd8f9
+  mon:
+    count: 1
+  mgr:
+    count: 1
+  dashboard:
+    enabled: false
+  network:
+    connections:
+      requireMsgr2: true
+  placement:
+    all:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: In
+                  values:
+                    - "${ROOK_NODE}"
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+  storage:
+    useAllNodes: false
+    useAllDevices: false
+    nodes:
+      - name: "${ROOK_NODE}"
+        devices:
+          - name: "${ROOK_DISK}"
+  cephConfig:
+    global:
+      osd_pool_default_size: "1"
+      osd_pool_default_min_size: "1"

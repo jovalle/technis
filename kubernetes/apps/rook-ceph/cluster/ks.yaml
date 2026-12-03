@@ -1,0 +1,39 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: storage
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: rook
+  interval: 5m
+  timeout: 12m
+  path: ./kubernetes/apps/rook-ceph/cluster/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  postBuild:
+    substituteFrom:
+      - kind: Secret
+        name: rook-inputs
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: ceph-csi-drivers
+      namespace: rook-ceph
+    - apiVersion: ceph.rook.io/v1
+      kind: CephCluster
+      name: rook-ceph
+      namespace: rook-ceph
+    - apiVersion: ceph.rook.io/v1
+      kind: CephBlockPool
+      name: block
+      namespace: rook-ceph
+  healthCheckExprs:
+    - apiVersion: ceph.rook.io/v1
+      kind: CephCluster
+      current: has(status.phase) && status.phase == 'Ready'
+    - apiVersion: ceph.rook.io/v1
+      kind: CephBlockPool
+      current: has(status.phase) && status.phase == 'Ready'
