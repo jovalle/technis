@@ -170,11 +170,11 @@ def checksum(kube, init=False):
     return hashlib.sha256(result.encode()).hexdigest()
 
 
-def reconcile(kube, resource):
+def reconcile(kube, resource, success):
     until = time.monotonic() + 480
     while time.monotonic() < until:
         status = json.loads(run(*kube, 'get', resource, '-o', 'json', capture=True)).get('status', {})
-        if status.get('phase') == 'Succeeded':
+        if status.get('phase') == success:
             return
         if status.get('phase') == 'Failed':
             reasons = ', '.join(c.get('reason', '') for c in status.get('conditions', []) if c.get('reason'))
@@ -200,12 +200,19 @@ def probe(vault, kube):
     create(src, {'apiVersion': API, 'kind': 'SnapshotPolicy', 'metadata': {'name': 'canary'},
                  'spec': {'repository': repository, 'copyMethod': 'Direct', 'credentialProjection': {'enabled': True},
                           'sources': [{'pvc': {'name': 'canary'}}]}})
-    create(src, {'apiVersion': API, 'kind': 'Snapshot', 'metadata': {'name': 'canary'},
-                 'spec': {'policyRef': {'name': 'canary'}}})
-    reconcile(src, 'snapshot/canary')
+    snapshot = create(src, {'apiVersion': API, 'kind': 'Snapshot', 'metadata': {'name': 'canary'},
+                            'spec': {'policyRef': {'name': 'canary'}}})
+    reconcile(src, 'snapshot/canary', 'Succeeded')
     after = json.loads(remote('audit', endpoint))
     if after['objects'] <= before['objects']:
         raise ValueError('The off-cluster S3 audit did not see new objects')
+    jobs = json.loads(run(*src, 'get', 'jobs', '-o', 'json', capture=True))['items']
+    for job in jobs:
+        if job.get('status', {}).get('succeeded') and any(
+                ref['uid'] == snapshot['metadata']['uid'] for ref in job['metadata'].get('ownerReferences', [])):
+            # The completed mover Pod can still keep the source PVC protected.
+            run(*src, 'delete', 'job/' + job['metadata']['name'],
+                '--cascade=foreground', '--wait=true', '--timeout=120s')
     run(*src, 'delete', 'pvc/canary', '--wait=true', '--timeout=120s')
     print('Kopiur wrote new objects to nexus S3; the source test PVC is gone', flush=True)
 
@@ -217,7 +224,7 @@ def probe(vault, kube):
                                              'capacity': '1Gi', 'accessModes': ['ReadWriteOnce']}},
                           'credentialProjection': {'enabled': True},
                           'policy': {'onMissingSnapshot': 'Fail', 'waitTimeout': '5m'}}})
-    reconcile(dst, 'restore/canary')
+    reconcile(dst, 'restore/canary', 'Completed')
     claim = json.loads(run(*dst, 'get', 'pvc/canary', '-o', 'json', capture=True))
     volume = json.loads(run(*kube, 'get', 'pv', claim['spec']['volumeName'], '-o', 'json', capture=True))
     if volume['spec'].get('csi', {}).get('driver') != DRIVER or not hmac.compare_digest(checksum(dst), original):
