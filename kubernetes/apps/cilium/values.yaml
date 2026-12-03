@@ -1,0 +1,46 @@
+k8sServiceHost: localhost
+k8sServicePort: "7445"
+kubeProxyReplacement: true
+# Flannel uses the default VXLAN port during the CNI cutover.
+tunnelPort: 8473
+ipam:
+  mode: kubernetes
+cgroup:
+  autoMount:
+    enabled: false
+  hostRoot: /sys/fs/cgroup
+bpf:
+  autoMount:
+    enabled: false
+  # Talos forwards CoreDNS queries to its host DNS resolver.
+  hostLegacyRouting: true
+securityContext:
+  capabilities:
+    ciliumAgent:
+      - CHOWN
+      - KILL
+      - NET_ADMIN
+      - NET_RAW
+      - IPC_LOCK
+      - SYS_ADMIN
+      - SYS_RESOURCE
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    cleanCiliumState:
+      - NET_ADMIN
+      - SYS_ADMIN
+      - SYS_RESOURCE
+gatewayAPI:
+  enabled: true
+  gatewayClass:
+    create: false
+l2announcements:
+  enabled: true
+k8sClientRateLimit:
+  qps: 20
+  burst: 40
+operator:
+  unmanagedPodWatcher:
+    restart: false

@@ -1,0 +1,30 @@
+apiVersion: fluxcd.controlplane.io/v1
+kind: FluxInstance
+metadata:
+  name: flux
+  namespace: flux-system
+spec:
+  distribution:
+    version: "2.10.1"
+    registry: ghcr.io/fluxcd
+    # Flux Operator 0.64.0
+    artifact: oci://ghcr.io/controlplaneio-fluxcd/flux-operator-manifests@sha256:ee4ad1e5e3128e57ae01a43d0f38051fb539ef7cc5b356154c428b64f9ce2e35
+  components:
+    - source-controller
+    - kustomize-controller
+    - helm-controller
+  sync:
+    kind: GitRepository
+    url: https://github.com/jovalle/technis
+    ref: "refs/heads/${FLUX_BRANCH}"
+    path: ./kubernetes/apps
+    interval: 1m
+  kustomize:
+    patches:
+      - target:
+          kind: Deployment
+          name: kustomize-controller
+        patch: |
+          - op: add
+            path: /spec/template/spec/containers/0/args/-
+            value: --feature-gates=StrictPostBuildSubstitutions=true
