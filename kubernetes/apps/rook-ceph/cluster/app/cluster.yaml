@@ -19,14 +19,6 @@ spec:
       requireMsgr2: true
   placement:
     all:
-      nodeAffinity:
-        requiredDuringSchedulingIgnoredDuringExecution:
-          nodeSelectorTerms:
-            - matchExpressions:
-                - key: kubernetes.io/hostname
-                  operator: In
-                  values:
-                    - "${ROOK_NODE}"
       tolerations:
         - key: node-role.kubernetes.io/control-plane
           operator: Exists
@@ -34,10 +26,7 @@ spec:
   storage:
     useAllNodes: false
     useAllDevices: false
-    nodes:
-      - name: "${ROOK_NODE}"
-        devices:
-          - name: "${ROOK_DISK}"
+    nodes: ${ROOK_DEVICES}
   cephConfig:
     global:
       osd_pool_default_size: "1"

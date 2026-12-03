@@ -31,9 +31,9 @@ Flux runs two cloudflared connectors on separate nodes and a dedicated Envoy Gat
 
 ## Rook Block Storage
 
-Flux installs Rook and the Ceph RBD CSI driver. The Ceph cluster uses one explicitly selected NVMe on the reviewed node. The `ceph-block` StorageClass is opt-in and keeps one copy of each volume.
+Flux installs Rook and the Ceph RBD CSI driver. The Ceph cluster uses explicitly selected NVMe drives on the reviewed storage hosts. The `ceph-block` StorageClass is opt-in.
 
-- Run `python3 kubernetes/bootstrap/storage.py apply` to seed the Flux disk selection from `vault://technis/kubernetes/rook/disk`. This command applies the recorded selection without altering the disk.
+- Run `python3 kubernetes/bootstrap/storage.py apply` to seed the Flux disk selection from `vault://technis/kubernetes/rook/devices`. Rook provisions the listed whole devices when it reconciles this selection.
 - Run `python3 kubernetes/bootstrap/storage.py probe` after reconciliation. It provisions a scratch claim, writes a marker, and remounts the claim on another node to read the marker back. The probe removes its scratch namespace afterward.
 
 ## Kopiur Backups on nexus
