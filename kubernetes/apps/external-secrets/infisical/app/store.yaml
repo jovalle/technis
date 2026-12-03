@@ -1,0 +1,21 @@
+apiVersion: external-secrets.io/v1
+kind: SecretStore
+metadata:
+  name: infisical
+spec:
+  provider:
+    infisical:
+      hostAPI: "${INFISICAL_HOST}"
+      auth:
+        universalAuthCredentials:
+          clientId:
+            name: infisical-auth
+            key: clientId
+          clientSecret:
+            name: infisical-auth
+            key: clientSecret
+      secretsScope:
+        projectSlug: "${INFISICAL_PROJECT}"
+        environmentSlug: prod
+        secretsPath: /
+        recursive: false

@@ -5,3 +5,4 @@ resources:
   - echo
   - cert-manager
   - dns
+  - external-secrets

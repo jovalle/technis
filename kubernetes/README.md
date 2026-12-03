@@ -15,6 +15,12 @@ Use the existing Infisical-backed Kubernetes context. For a CNI cutover, first a
 
 ExternalDNS manages the opted-in Envoy echo HTTPRoute with an exact A and ownership TXT scope in a dedicated Technitium zone. cert-manager issues its certificate from the private Lab CA. Export only the public CA certificate with `python3 kubernetes/bootstrap/edge.py ca` for clients that need to trust the route. The signing key and TSIG remain in Infisical and their consuming Kubernetes Secrets.
 
+## External Secrets and Infisical
+
+The Flux bootstrap provisions an Infisical project dedicated to Kubernetes and a project-managed machine identity with the Viewer role. The operator uses Universal Auth with 15-minute access tokens. The initial client credentials come from `vault://technis/kubernetes/eso/bootstrap` and are seeded directly into the operator namespace. Flux installs the pinned operator, the namespaced `SecretStore`, and the periodic canary.
+
+To reapply the bootstrap inputs on a running cluster, run `python3 kubernetes/bootstrap/infisical.py apply`. Run `python3 kubernetes/bootstrap/infisical.py probe` to compare the Infisical and Kubernetes canaries in memory. Run `python3 kubernetes/bootstrap/infisical.py rotate` to replace the dedicated Infisical canary and verify the periodic controller updates the same Kubernetes Secret. Both checks report status without printing values.
+
 ## Recovery
 
 Keep signed Talos PXE and AMT recovery available independently of Kubernetes. A Git revert restores the previous route manifests if needed. The bootstrap refuses to overwrite a different UniFi BGP configuration or take over a DNS zone with other writers.

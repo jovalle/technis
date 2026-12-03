@@ -63,6 +63,7 @@ def flux(kube, helm, branch, context):
         '--namespace', 'flux-system', '--create-namespace', '--wait', '--timeout', '4m',
         '--set-json', 'tolerations=' + json.dumps(tolerations, separators=(',', ':')))
     run(sys.executable, '-B', str(BOOTSTRAP / 'edge.py'), 'apply', '--context', context)
+    run(sys.executable, '-B', str(BOOTSTRAP / 'infisical.py'), 'apply', '--context', context)
     run(*kube, 'wait', '--for=condition=Established', 'crd/fluxinstances.fluxcd.controlplane.io', '--timeout=90s')
     ref = json.dumps("refs/heads/" + branch)
     instance = run('yq', '.spec.sync.ref = ' + ref,
