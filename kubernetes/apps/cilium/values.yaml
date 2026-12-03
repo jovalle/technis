@@ -32,6 +32,8 @@ securityContext:
       - NET_ADMIN
       - SYS_ADMIN
       - SYS_RESOURCE
+envoy:
+  enabled: false
 gatewayAPI:
   enabled: true
   gatewayClass:
