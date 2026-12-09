@@ -1,4 +1,4 @@
-ARG AUTHELIA_BASE
+ARG AUTHELIA_BASE=ghcr.io/authelia/authelia:4.39.28
 
 FROM node:26-alpine AS frontend
 

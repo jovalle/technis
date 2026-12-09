@@ -31,12 +31,20 @@ notifier:
 webauthn:
   enable_passkey_login: true
 YAML
-printf 'users: {}\n' > "$config/users.yml"
-container=$(docker run --detach --publish 127.0.0.1::9091 \
+password_hash=$(docker run --rm "$image" authelia crypto hash generate argon2 \
+    --password "$(openssl rand -hex 24)" | sed -n 's/^Digest: //p')
+[[ -n $password_hash ]]
+printf 'users:\n  test:\n    displayname: Smoke Test\n    password: "%s"\n' "$password_hash" > "$config/users.yml"
+container=$(docker create --publish 127.0.0.1::9091 \
     --env "AUTHELIA_SESSION_SECRET=$(openssl rand -hex 32)" \
     --env "AUTHELIA_STORAGE_ENCRYPTION_KEY=$(openssl rand -hex 32)" \
-    --volume "$config:/config" "$image")
-port=$(docker port "$container" 9091/tcp)
+    "$image" --config /config/configuration.yml)
+docker cp "$config/." "$container:/config"
+docker start "$container" >/dev/null
+if ! port=$(docker port "$container" 9091/tcp); then
+    docker logs "$container"
+    exit 1
+fi
 origin="http://$port"
 request=(curl --silent --show-error --max-time 5 --header 'Host: auth.example.test'
     --header 'X-Forwarded-Proto: https')
