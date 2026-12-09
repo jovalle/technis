@@ -26,7 +26,7 @@ ARG AUTHELIA_COMMIT
 WORKDIR /src
 COPY --from=frontend /src .
 RUN cp -r api internal/server/public_html/api \
-    && CGO_ENABLED=1 go build -trimpath \
+    && GOTOOLCHAIN=auto CGO_ENABLED=1 go build -trimpath \
        -ldflags="-s -w -X github.com/authelia/authelia/v4/internal/utils.BuildTag=$AUTHELIA_TAG -X github.com/authelia/authelia/v4/internal/utils.BuildState=tagged -X github.com/authelia/authelia/v4/internal/utils.BuildCommit=$AUTHELIA_COMMIT -X github.com/authelia/authelia/v4/internal/utils.BuildExtra=technis" \
        -o /authelia ./cmd/authelia
 
