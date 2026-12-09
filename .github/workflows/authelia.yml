@@ -2,15 +2,14 @@ name: Publish Authelia
 
 on:
   schedule:
-    - cron: '23 */4 * * *'
+    - cron: '23 0 * * *'
+      timezone: America/New_York
   workflow_dispatch:
-  push:
-    paths:
-      - .github/workflows/authelia.yml
-      - docker/services/authelia/**
-      - assets/logo.svg
-      - assets/logo.png
-      - assets/favicon.ico
+    inputs:
+      rebuild_latest:
+        description: Rebuild and republish the latest stable release
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -37,6 +36,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REGISTRY_USER: ${{ github.actor }}
           IMAGE_OWNER: ${{ github.repository_owner }}
+          REBUILD_LATEST: ${{ inputs.rebuild_latest }}
         run: |
           export DOCKER_CONFIG="$RUNNER_TEMP/authelia-docker"
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT

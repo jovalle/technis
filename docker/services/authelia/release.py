@@ -51,10 +51,18 @@ def manifest(reference, *, missing_ok=False):
     raise RuntimeError(result.stderr.strip())
 
 
-def publish(image, version):
+def tag_digest(image, tag, digest):
+    subprocess.run(
+        ["docker", "buildx", "imagetools", "create", "--prefer-index=false",
+         "--tag", f"{image}:{tag}", f"{image}@{digest}"],
+        check=True,
+    )
+
+
+def publish(image, version, *, rebuild=False):
     reference = f"{image}:{version}"
     digest = manifest(reference, missing_ok=True)
-    if digest:
+    if digest and not rebuild:
         return digest
     tag = f"v{version}"
     ref = output("gh", "api", f"repos/authelia/authelia/git/ref/tags/{tag}", "--jq", ".object | [.type,.sha] | @tsv")
@@ -70,15 +78,18 @@ def publish(image, version):
          "--build-arg", f"AUTHELIA_BASE={base}", "--build-arg", f"AUTHELIA_TAG={tag}",
          "--build-arg", f"AUTHELIA_COMMIT={commit}", "--label", f"org.opencontainers.image.version={version}",
          "--label", f"org.opencontainers.image.source=https://github.com/{os.environ['GITHUB_REPOSITORY']}",
+         "--label", f"io.technis.authelia.build={os.environ['GITHUB_RUN_ID']}.{os.environ['GITHUB_RUN_ATTEMPT']}",
          "--tag", reference, "."],
         check=True,
     )
     subprocess.run(["bash", "docker/services/authelia/smoke.sh", reference], check=True)
+    if digest:
+        tag_digest(image, f"{version}-{digest.replace(':', '-')}", digest)
     subprocess.run(["docker", "push", reference], check=True)
     return manifest(reference)
 
 
-def main(image):
+def main(image, *, rebuild_latest=False):
     pages = json.loads(output("gh", "api", "--paginate", "--slurp",
                               "repos/authelia/authelia/releases?per_page=100"))
     candidates = versions(release for page in pages for release in page)
@@ -90,18 +101,14 @@ def main(image):
         latest = None
         print(f"Checking Authelia {version}", flush=True)
         try:
-            latest = publish(image, version)
+            latest = publish(image, version, rebuild=rebuild_latest and version == candidates[-1])
         except (RuntimeError, subprocess.CalledProcessError) as error:
             print(f"::error::Authelia {version} failed: {error}", file=sys.stderr, flush=True)
             failures.append(version)
     if latest and latest != manifest(f"{image}:stable", missing_ok=True):
-        subprocess.run(
-            ["docker", "buildx", "imagetools", "create", "--prefer-index=false",
-             "--tag", f"{image}:stable", f"{image}@{latest}"],
-            check=True,
-        )
+        tag_digest(image, "stable", latest)
     return bool(failures)
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(sys.argv[1], rebuild_latest=os.environ.get("REBUILD_LATEST") == "true"))
